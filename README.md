@@ -22,6 +22,20 @@ whether the model calls them through these tools **or** through a shell tool.
 - **Safety by default**: destructive operations are denied with an explanation
   unless you opt into `ask` (approval prompt) or `allow`.
 
+## Compatibility
+
+| DeepSeek Harness | dsh-tool-git |
+|---|---|
+| `0.3.x` | `0.1.4` and later (`engines.dsh: ^0.3.0-alpha.1`) |
+| `0.1.0-rc.6` … `0.1.x` | `0.1.3` |
+
+DSH refuses a plugin whose declared requirements reject the running version, so
+`package.json` pins the supported DSH line in `engines.dsh`. Version 0.1.4 was
+verified against `dsh` `0.3.0-alpha.1`: the twelve tools register through
+`ctx.tools`, every call dispatches through the 0.3 batch pipeline
+(`tools/pre-execute` → dispatch → `tools/result`), and the safety gate still
+sees each call.
+
 ## Tools
 
 | Tool | What it does |
@@ -78,7 +92,7 @@ dsh plugin --profile web add dsh-tool-git
 **From GitHub** (or a local checkout / tarball):
 
 ```sh
-dsh plugin --profile web add github:lxj808624/dsh-tool-git#v0.1.3
+dsh plugin --profile web add github:lxj808624/dsh-tool-git#v0.1.4
 ```
 
 Then restart `dsh --profile web`. For GitHub installs, pnpm asks you to
@@ -111,8 +125,9 @@ All options are optional; the defaults are shown below:
 ## Development
 
 Prerequisites: Node.js ≥ 22.19 and pnpm. The project is self-contained — all
-`@deepseek-ai/*` types resolve from the published public API (0.0.1-rc.5 line)
-installed as devDependencies, so no `deepseek-harness` checkout is required.
+`@deepseek-ai/*` types resolve from the published public API of the
+`0.3.0-alpha.1` line installed as devDependencies, so no `deepseek-harness`
+checkout is required.
 
 ```sh
 pnpm install
@@ -122,8 +137,9 @@ pnpm run build       # tsc declarations + tsdown bundle (lib/index.mjs)
 ```
 
 The tests create a disposable repository, register the plugin on a Cordis
-context with the real `dsh-tools` runtime, and execute every tool through the
-full pipeline (`tools/pre-execute` → dispatch → `tools/result`).
+context with the real `dsh-tools` runtime and the native root registry, and
+execute every tool through the full batch pipeline (`tools/pre-execute` →
+dispatch → `tools/result`).
 
 ## Publish
 

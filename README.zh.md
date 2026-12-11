@@ -14,6 +14,18 @@
 - **机器可读输出**：porcelain v2、`--numstat`、`--format` 记录被解析为结构化 JSON，而不是文本。
 - **默认安全**：破坏性操作默认被拒绝并附带原因说明，除非你选择 `ask`（审批弹窗）或 `allow`（放行）。
 
+## 兼容性
+
+| DeepSeek Harness | dsh-tool-git |
+|---|---|
+| `0.3.x` | `0.1.4` 及以后（`engines.dsh: ^0.3.0-alpha.1`） |
+| `0.1.0-rc.6` … `0.1.x` | `0.1.3` |
+
+当插件声明的版本要求拒绝当前运行的版本时，dsh 会拒绝加载该插件，因此 `package.json` 用
+`engines.dsh` 固定所支持的 dsh 版本线。0.1.4 已在 `dsh` `0.3.0-alpha.1` 上验证：十二个工具
+通过 `ctx.tools` 注册，每次调用都走 0.3 的批量管线（`tools/pre-execute` → dispatch →
+`tools/result`），安全门依然能看到每一次调用。
+
 ## 工具列表
 
 | 工具 | 功能 |
@@ -60,7 +72,7 @@ dsh plugin --profile web add dsh-tool-git
 **从 GitHub**（或本地目录 / tarball）：
 
 ```sh
-dsh plugin --profile web add github:lxj808624/dsh-tool-git#v0.1.3
+dsh plugin --profile web add github:lxj808624/dsh-tool-git#v0.1.4
 ```
 
 然后重启 `dsh --profile web`。通过 GitHub 安装时，pnpm 会要求你允许一次 `prepare` 构建脚本（参见[官方打包指南](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.md)）。
@@ -88,7 +100,7 @@ dsh plugin --profile web add github:lxj808624/dsh-tool-git#v0.1.3
 
 ## 开发
 
-前置条件：Node.js ≥ 22.19 和 pnpm。项目完全自包含——所有 `@deepseek-ai/*` 类型来自 devDependencies 中安装的公开 API（0.0.1-rc.5 线），**不需要** `deepseek-harness` checkout。
+前置条件：Node.js ≥ 22.19 和 pnpm。项目完全自包含——所有 `@deepseek-ai/*` 类型来自 devDependencies 中安装的公开 API（`0.3.0-alpha.1` 线），**不需要** `deepseek-harness` checkout。
 
 ```sh
 pnpm install
@@ -97,7 +109,7 @@ pnpm test            # vitest：启动插件，在临时仓库中执行真实 gi
 pnpm run build       # tsc 声明 + tsdown 打包（lib/index.mjs）
 ```
 
-测试会创建一次性仓库，把插件注册到带有真实 `dsh-tools` 运行时的 Cordis 上下文上，并通过完整管线（`tools/pre-execute` → dispatch → `tools/result`）执行每个工具。
+测试会创建一次性仓库，把插件注册到带有真实 `dsh-tools` 运行时与 native root 注册表的 Cordis 上下文上，并通过完整批量管线（`tools/pre-execute` → dispatch → `tools/result`）执行每个工具。
 
 ## 发布
 

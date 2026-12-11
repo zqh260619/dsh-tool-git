@@ -11,6 +11,7 @@ import { Context } from '@deepseek-ai/cordis'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
 import type { ToolExecutionResult } from '@deepseek-ai/dsh-tools'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import * as gitPlugin from '../src/index.ts'
 
 /** A disposable repository with one initial commit on `main`. */
@@ -84,25 +85,42 @@ const DEFAULT_CONFIG: gitPlugin.Config = {
   diffContextLines: 3,
 }
 
-/** Boot a context with SystemPrompt + ToolRuntime + the git plugin. */
+/**
+ * Minimal `sessionProjections` implementation. `@deepseek-ai/dsh-system-prompt`,
+ * which `ctx.tools` injects, registers one projection definition as it applies;
+ * the git tools never assemble a prompt or read projection state, so accepting
+ * the registration is all this fixture has to do.
+ */
+const SESSION_PROJECTIONS_FIXTURE = {
+  register: () => ({ stateOf: () => undefined }),
+}
+
+/**
+ * Boot a context with SystemPrompt + ToolRuntime + the native root registry +
+ * the git plugin. `ctx.tools.execute()` dispatches through the selected root,
+ * so the native root must be mounted for tool calls to run.
+ */
 export async function setupPlugin(config?: Partial<gitPlugin.Config>): Promise<Context> {
   const ctx = new Context()
+  ctx.provide('sessionProjections', SESSION_PROJECTIONS_FIXTURE)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
+  await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(gitPlugin, { ...DEFAULT_CONFIG, ...config })
   return ctx
 }
 
-/** Invoke a registered tool through the full pipeline. */
+/** Invoke one registered tool through the full batch pipeline. */
 export async function callTool(
   ctx: Context,
   name: string,
   args: Record<string, unknown>,
 ): Promise<ToolExecutionResult> {
-  return ctx.tools.execute({
+  const batch = await ctx.tools.execute({
+    calls: [{ type: 'tool-call', id: 'test-call' as never, name, arguments: JSON.stringify(args) }],
     signal: new AbortController().signal,
-    callId: 'test-call' as never,
-    name,
-    arguments: args,
   })
+  const settled = batch.results[0]
+  if (settled === undefined) throw new Error(`dsh-tool-git test harness: ${name} produced no result`)
+  return settled.result
 }
